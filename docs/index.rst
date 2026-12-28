@@ -1,0 +1,156 @@
+OpenID Connect for Symfony
+==========================
+
+The bundle signs users in with any OpenID Provider (Keycloak, Microsoft Entra ID, Google, Auth0, Bare.ID and others)
+through a Symfony security authenticator. It is secure by default: PKCE, issuer identification (RFC 9207), pushed
+authorization requests when the provider supports them and complete ID token validation.
+
+Installation
+------------
+
+.. code-block:: terminal
+
+    $ composer require sritterkh/symfony-bundle
+
+Enable the bundle after the SecurityBundle:
+
+.. code-block:: php
+
+    // config/bundles.php
+    return [
+        // ...
+        Symfony\Bundle\SecurityBundle\SecurityBundle::class => ['all' => true],
+        Sritterkh\OpenIdBundle\SritterkhOpenIdBundle::class => ['all' => true],
+    ];
+
+Import the routes with a prefix covered by the firewall:
+
+.. code-block:: yaml
+
+    # config/routes/sritterkh_openid.yaml
+    sritterkh_openid:
+        resource: '@SritterkhOpenIdBundle/config/routes.php'
+        prefix: /openid
+
+========================================  ==========================================  ================================
+Route                                     Path                                        Purpose
+========================================  ==========================================  ================================
+``sritterkh_openid_login``                ``/openid/{provider}/login``                starts the login
+``sritterkh_openid_callback``             ``/openid/{provider}/callback``             redirect URI, handled by the
+                                                                                      authenticator
+``sritterkh_openid_initiate``             ``/openid/{provider}/initiate``             third-party initiated login
+``sritterkh_openid_logged_out``           ``/openid/{provider}/logged-out``           return from the logout
+``sritterkh_openid_request_object``       ``/openid/{provider}/request-object/{id}``  request objects by reference
+========================================  ==========================================  ================================
+
+Configuration
+-------------
+
+.. code-block:: yaml
+
+    # config/packages/sritterkh_openid.yaml
+    sritterkh_openid:
+        http_client: ~            # PSR-18 client service; default: the "http_client" service
+        cache: cache.app          # cache pool for metadata and keys
+        logout_target: /          # path after the logout at the provider
+        providers:
+            keycloak:
+                title: Company account
+                issuer: 'https://id.example.com/realms/company'
+                client:
+                    id: symfony
+                    authentication:
+                        method: auto                              # strongest supported method
+                        secret: '%env(OIDC_CLIENT_SECRET)%'
+                scopes: [profile, email]
+                profiles: [oauth21]                               # or fapi2-security
+                user_identifier_claim: email                      # default: sub
+                logout_at_provider: true
+                access:
+                    match: any                                    # or all
+                    rules:
+                        - { claim: groups, value: staff }
+                        - { claim: email_verified, value: true }
+                roles:                                            # for users created from claims
+                    default: [ROLE_USER]
+                    mapping:
+                        - { claim: groups, value: admins, role: ROLE_ADMIN }
+
+Besides the keys above, a provider takes the complete array schema of ``sritterkh/openid-connect``: ``client``
+(authentication with ``secret``, ``key`` or a certificate), ``scopes``, ``profiles``, ``settings``, ``extensions``
+(``jar``, ``dpop``, ``mtls``) and ``openid_connect``. Secrets and keys resolved by the container
+(``%env(...)%``) are used as they are; references such as ``file:///run/secrets/oidc`` work, too.
+
+Firewall
+--------
+
+.. code-block:: yaml
+
+    # config/packages/security.yaml
+    security:
+        firewalls:
+            main:
+                lazy: true
+                provider: app_users
+                openid:
+                    providers: [keycloak]        # default: all providers
+                    user_loader: ~               # service implementing OpenIdUserLoader
+                    default_target_path: /
+                    failure_path: ~              # default: login_path, or /
+                    login_path: ~                # page with login buttons
+                logout:
+                    path: /logout
+
+Loading users
+~~~~~~~~~~~~~
+
+Without ``user_loader``, the user provider of the firewall loads the user by the claim ``user_identifier_claim``.
+Implement ``Sritterkh\OpenIdBundle\Security\OpenIdUserLoader`` to link users by issuer and subject or to create them
+at the first login:
+
+.. code-block:: php
+
+    use Sritterkh\OpenIdBundle\Security\OpenIdLogin;
+    use Sritterkh\OpenIdBundle\Security\OpenIdUserLoader;
+
+    final class OidcUserLoader implements OpenIdUserLoader
+    {
+        public function loadUser(OpenIdLogin $login): UserInterface
+        {
+            return $this->users->findByIdentity($login->issuer(), $login->subject())
+                ?? $this->users->create($login->claims());
+        }
+    }
+
+For applications without users of their own, ``sritterkh_openid.user_loader.claims`` creates an ``OpenIdUser``
+from the claims, with the provider's roles; configure ``sritterkh_openid.user_provider`` as user provider.
+
+Login links and errors
+~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: twig
+
+    <a href="{{ path('sritterkh_openid_login', {provider: 'keycloak', _target_path: '/account'}) }}">Sign in</a>
+    {% if error %}{{ error.messageKey|trans(error.messageData, 'security') }}{% endif %}
+
+Errors are stored for ``AuthenticationUtils::getLastAuthenticationError()``. Targets must be paths of the
+application. The token carries the attributes ``sritterkh_openid.provider``, ``.issuer``, ``.subject``, ``.sid``
+and ``.id_token``.
+
+Logout
+------
+
+When a user who signed in with a provider logs out, the bundle redirects to the provider's end-session endpoint
+(RP-initiated logout) and back to ``sritterkh_openid_logged_out``, then to ``_target_path`` of the logout request or
+``logout_target``.
+
+Checking the configuration
+--------------------------
+
+.. code-block:: terminal
+
+    $ php bin/console sritterkh:openid:assess
+    $ php bin/console sritterkh:openid:assess keycloak --min-grade B
+
+The command shows the URLs to register at the provider, connects to it, and lists the security grade with findings
+and recommendations; it fails if a provider cannot be used or its grade is worse than ``--min-grade``.

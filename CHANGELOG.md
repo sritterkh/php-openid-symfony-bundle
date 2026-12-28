@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to `sritterkh/symfony-bundle` are documented in this file. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Bundle `SritterkhOpenIdBundle` for Symfony 7.4 and 8 with providers in the array schema of
+  `sritterkh/openid-connect`; HTTP client, cache, clock and logger of the application.
+- Security authenticator `openid` for `security.yaml`, also as entry point; access conditions on claims; users from
+  the user provider of the firewall, from an `OpenIdUserLoader`, or from claims with role mapping.
+- Routes for login, third-party initiated login, callback, return from logout and request objects by reference;
+  transactions in an encrypted cookie bound to the browser; open redirect protection.
+- RP-initiated logout at the provider.
+- Command `sritterkh:openid:assess`: URLs to register, security grade and findings, `--min-grade` for pipelines.
