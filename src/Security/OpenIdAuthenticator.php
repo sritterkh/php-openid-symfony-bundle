@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Sritterkh\OpenIdBundle\Security;
 
 use Psr\Log\LoggerInterface;
+use Sritterkh\IntegrationKit\Http\TargetPath;
 use Sritterkh\IntegrationKit\Http\TransactionCookie;
 use Sritterkh\OAuth\Exception\ErrorCode;
 use Sritterkh\OAuth\Exception\OAuthException;
-use Sritterkh\OpenIdBundle\Http\TargetPath;
 use Sritterkh\OpenIdBundle\Http\TransactionCookies;
 use Sritterkh\OpenIdBundle\Provider\Provider;
 use Sritterkh\OpenIdBundle\Provider\ProviderRegistry;

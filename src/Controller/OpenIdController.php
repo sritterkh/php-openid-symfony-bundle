@@ -6,8 +6,8 @@ namespace Sritterkh\OpenIdBundle\Controller;
 
 use LogicException;
 use Psr\Log\LoggerInterface;
+use Sritterkh\IntegrationKit\Http\TargetPath;
 use Sritterkh\OAuth\Exception\OAuthException;
-use Sritterkh\OpenIdBundle\Http\TargetPath;
 use Sritterkh\OpenIdBundle\Http\TransactionCookies;
 use Sritterkh\OpenIdBundle\Provider\Provider;
 use Sritterkh\OpenIdBundle\Provider\ProviderRegistry;
