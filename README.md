@@ -1,14 +1,14 @@
 # OpenID Connect for Symfony
 
-**OpenID Connect login for Symfony 7.4 and 8: a security authenticator, secure by default.**
+OpenID Connect login for Symfony 7.4 and 8, as a security authenticator.
 
 [![CI](https://github.com/sritterkh/php-openid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sritterkh/php-openid/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Part of [php-openid](https://github.com/sritterkh/php-openid). Built on
 [`sritterkh/openid-connect`](https://github.com/sritterkh/php-openid-openid-connect): PKCE, issuer identification
-(RFC 9207), pushed authorization requests and complete ID token validation are always on; security profiles
-(OAuth 2.1, FAPI 2.0), signed request objects, DPoP and mutual TLS are a line of configuration away.
+(RFC 9207), pushed authorization requests and full ID token validation are always on. Security profiles (OAuth 2.1,
+FAPI 2.0), signed request objects, DPoP and mutual TLS each need one configuration entry.
 
 > [!WARNING]
 > Under development, not yet released.
