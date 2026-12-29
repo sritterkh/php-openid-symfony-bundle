@@ -10,6 +10,7 @@ use Psr\Clock\ClockInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Sritterkh\IntegrationKit\Logout\SessionRevocations;
 use Sritterkh\Jose\WebToken\WebTokenJoseProvider;
 use Sritterkh\OAuth\Http\Environment;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
@@ -49,6 +50,15 @@ final class EnvironmentFactory
             $clock ?? new NativeClock(),
             logger: $logger ?? new NullLogger(),
         );
+    }
+
+    /**
+     * The logouts of provider sessions (back- and front-channel logout), kept in a cache pool that survives
+     * deployments.
+     */
+    public static function sessionRevocations(CacheItemPoolInterface $cache, int $retention = SessionRevocations::DEFAULT_RETENTION): SessionRevocations
+    {
+        return new SessionRevocations(new Psr16Cache($cache), $retention);
     }
 
     public static function psrHttpFactory(): PsrHttpFactory

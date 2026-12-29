@@ -41,6 +41,8 @@ Route                                     Path                                  
 ``sritterkh_openid_initiate``             ``/openid/{provider}/initiate``             third-party initiated login
 ``sritterkh_openid_logged_out``           ``/openid/{provider}/logged-out``           return from the logout
 ``sritterkh_openid_request_object``       ``/openid/{provider}/request-object/{id}``  request objects by reference
+``sritterkh_openid_backchannel_logout``   ``/openid/{provider}/backchannel-logout``   back-channel logout (POST)
+``sritterkh_openid_frontchannel_logout``  ``/openid/{provider}/frontchannel-logout``  front-channel logout (iframe)
 ========================================  ==========================================  ================================
 
 Configuration
@@ -53,6 +55,9 @@ Configuration
         http_client: ~            # PSR-18 client service; default: the "http_client" service
         cache: cache.app          # cache pool for metadata and keys
         logout_target: /          # path after the logout at the provider
+        session_revocations:
+            cache: ~              # cache pool for back- and front-channel logouts; default: the pool of "cache"
+            retention: 2592000    # seconds; at least the longest lifetime of a login
         providers:
             keycloak:
                 title: Company account
@@ -121,7 +126,8 @@ Several firewalls
 
 Applications with several firewalls — a frontend and a backend, for example — need a set of routes per firewall, so
 the callback reaches the right one. Define routes named ``{prefix}_login``, ``{prefix}_callback``,
-``{prefix}_initiate``, ``{prefix}_logged_out`` and ``{prefix}_request_object`` with the actions of
+``{prefix}_initiate``, ``{prefix}_logged_out``, ``{prefix}_request_object``, ``{prefix}_backchannel_logout`` and
+``{prefix}_frontchannel_logout`` with the actions of
 ``Sritterkh\OpenIdBundle\Controller\OpenIdController`` below the firewall's pattern, and name the prefix in
 ``routes``. Each set has its own redirect URIs at the provider.
 
@@ -176,7 +182,7 @@ Login links and errors
 
 Errors are stored for ``AuthenticationUtils::getLastAuthenticationError()``. Targets must be paths of the
 application. The token carries the attributes ``sritterkh_openid.provider``, ``.issuer``, ``.subject``, ``.sid``,
-``.id_token`` and ``.routes``.
+``.id_token``, ``.routes`` and ``.login_time``.
 
 Logout
 ------
@@ -184,6 +190,18 @@ Logout
 When a user who signed in with a provider logs out, the bundle redirects to the provider's end-session endpoint
 (RP-initiated logout) and back to ``sritterkh_openid_logged_out``, then to ``_target_path`` of the logout request,
 the target other logout listeners chose (e.g. ``logout.target`` of the firewall), or ``logout_target``.
+
+The provider can also end logins on its own, when the user logs out elsewhere or an administrator ends the session.
+Register ``sritterkh_openid_backchannel_logout`` as ``backchannel_logout_uri`` (Back-Channel Logout 1.0, preferred:
+the provider posts a signed logout token) or ``sritterkh_openid_frontchannel_logout`` as ``frontchannel_logout_uri``
+(Front-Channel Logout 1.0: the provider loads the page in an iframe, with ``iss`` and ``sid``). The bundle notes the
+logout, and every firewall with the authenticator ``openid`` drops the login of that provider session with its next
+request; a logout token without ``sid`` ends all logins of the user made until then.
+
+The logouts are kept in ``session_revocations.cache``. Use a pool that survives deployments (Redis, database or a
+filesystem pool outside ``var/cache``): a cleared pool forgets the logouts, and the affected logins stay valid. The
+front-channel page must be embeddable by the provider; remove ``X-Frame-Options`` or ``frame-ancestors`` for its path
+if your application sets them.
 
 Checking the configuration
 --------------------------

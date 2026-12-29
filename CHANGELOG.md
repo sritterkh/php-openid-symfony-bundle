@@ -25,3 +25,7 @@ All notable changes to `sritterkh/symfony-bundle` are documented in this file. T
 - The logout at the provider runs after the other logout listeners and keeps their target for the return, so
   applications and frameworks that redirect after the logout themselves (e.g. Contao) still end the provider session.
 - German translations of the error messages (domain `security`).
+- Back-channel and front-channel logout: routes `sritterkh_openid_backchannel_logout` and
+  `sritterkh_openid_frontchannel_logout`; logins bound to a logged-out provider session (or all logins of a user up to
+  a logout without `sid`) end with their next request in every firewall with the authenticator; the logouts are kept
+  in a cache pool (`session_revocations`). The assess command lists both URLs.

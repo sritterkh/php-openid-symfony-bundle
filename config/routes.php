@@ -27,4 +27,8 @@ return static function (RoutingConfigurator $routes): void {
         ->controller([OpenIdController::class, 'loggedOut'])->methods(['GET'])->requirements($requirements);
     $routes->add('sritterkh_openid_request_object', '/{provider}/request-object/{id}')
         ->controller([OpenIdController::class, 'requestObject'])->methods(['GET'])->requirements($requirements + ['id' => '[A-Za-z0-9_-]+']);
+    $routes->add('sritterkh_openid_backchannel_logout', '/{provider}/backchannel-logout')
+        ->controller([OpenIdController::class, 'backChannelLogout'])->methods(['POST'])->requirements($requirements);
+    $routes->add('sritterkh_openid_frontchannel_logout', '/{provider}/frontchannel-logout')
+        ->controller([OpenIdController::class, 'frontChannelLogout'])->methods(['GET'])->requirements($requirements);
 };

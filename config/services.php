@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Sritterkh\IntegrationKit\Logout\SessionRevocations;
 use Sritterkh\OAuth\Http\Environment;
 use Sritterkh\OpenIdBundle\Command\AssessCommand;
 use Sritterkh\OpenIdBundle\Controller\OpenIdController;
@@ -14,6 +15,7 @@ use Sritterkh\OpenIdBundle\Security\Factory\OpenIdFactory;
 use Sritterkh\OpenIdBundle\Security\LogoutSubscriber;
 use Sritterkh\OpenIdBundle\Security\OpenIdAuthenticator;
 use Sritterkh\OpenIdBundle\Security\OpenIdUserProvider;
+use Sritterkh\OpenIdBundle\Security\SessionGuard;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
@@ -56,9 +58,17 @@ return static function (ContainerConfigurator $container): void {
             service(TransactionCookies::class),
             service('sritterkh_openid.psr_http_factory'),
             $logger,
+            service(SessionRevocations::class),
             abstract_arg('target after the logout (sritterkh_openid.logout_target)'),
         ])
         ->tag('controller.service_arguments');
+
+    $services->set(SessionRevocations::class)
+        ->factory([EnvironmentFactory::class, 'sessionRevocations'])
+        ->args([abstract_arg('cache pool (sritterkh_openid.session_revocations.cache)'), abstract_arg('retention (sritterkh_openid.session_revocations.retention)')]);
+
+    $services->set(OpenIdFactory::SESSION_GUARD, SessionGuard::class)
+        ->args([service('security.token_storage'), service(SessionRevocations::class), $logger]);
 
     $services->set(OpenIdFactory::AUTHENTICATOR, OpenIdAuthenticator::class)
         ->abstract()

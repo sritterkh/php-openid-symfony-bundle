@@ -8,6 +8,7 @@ use Sritterkh\OAuth\Exception\OAuthException;
 use Sritterkh\OAuth\Http\Environment;
 use Sritterkh\OAuth\Jar\CacheRequestObjectPublisher;
 use Sritterkh\OpenIdConnect\RelyingParty;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -26,6 +27,8 @@ final class RelyingPartyFactory
     public const ROUTE_INITIATE = self::DEFAULT_ROUTES . self::INITIATE;
     public const ROUTE_LOGGED_OUT = self::DEFAULT_ROUTES . self::LOGGED_OUT;
     public const ROUTE_REQUEST_OBJECT = self::DEFAULT_ROUTES . self::REQUEST_OBJECT;
+    public const ROUTE_BACK_CHANNEL_LOGOUT = self::DEFAULT_ROUTES . self::BACK_CHANNEL_LOGOUT;
+    public const ROUTE_FRONT_CHANNEL_LOGOUT = self::DEFAULT_ROUTES . self::FRONT_CHANNEL_LOGOUT;
 
     /** Suffixes of the route names of a set. */
     public const LOGIN = '_login';
@@ -33,6 +36,10 @@ final class RelyingPartyFactory
     public const INITIATE = '_initiate';
     public const LOGGED_OUT = '_logged_out';
     public const REQUEST_OBJECT = '_request_object';
+    public const BACK_CHANNEL_LOGOUT = '_backchannel_logout';
+    public const FRONT_CHANNEL_LOGOUT = '_frontchannel_logout';
+
+    private const SUFFIXES = [self::LOGIN, self::CALLBACK, self::INITIATE, self::LOGGED_OUT, self::REQUEST_OBJECT, self::BACK_CHANNEL_LOGOUT, self::FRONT_CHANNEL_LOGOUT];
 
     /** @var array<string, RelyingParty> */
     private array $relyingParties = [];
@@ -89,11 +96,20 @@ final class RelyingPartyFactory
      */
     public function registration(Provider $provider, string $routes = self::DEFAULT_ROUTES): array
     {
-        return [
+        $urls = [
             'redirect_uris' => $this->redirectUri($provider, $routes),
             'post_logout_redirect_uris' => $this->postLogoutRedirectUri($provider, $routes),
             'initiate_login_uri' => $this->url($routes . self::INITIATE, $provider),
         ];
+        // route sets defined before back- and front-channel logout existed may lack these routes
+        foreach (['backchannel_logout_uri' => self::BACK_CHANNEL_LOGOUT, 'frontchannel_logout_uri' => self::FRONT_CHANNEL_LOGOUT] as $key => $suffix) {
+            try {
+                $urls[$key] = $this->url($routes . $suffix, $provider);
+            } catch (RouteNotFoundException) {
+            }
+        }
+
+        return $urls;
     }
 
     /**
@@ -111,7 +127,7 @@ final class RelyingPartyFactory
     public static function routesOf(mixed $route): string
     {
         if (\is_string($route)) {
-            foreach ([self::LOGIN, self::CALLBACK, self::INITIATE, self::LOGGED_OUT, self::REQUEST_OBJECT] as $suffix) {
+            foreach (self::SUFFIXES as $suffix) {
                 if (str_ends_with($route, $suffix)) {
                     return substr($route, 0, -\strlen($suffix));
                 }

@@ -80,7 +80,9 @@ including the access token: `access_token:realm_access.roles`, `userinfo:departm
 
 Links to start the login: `path('sritterkh_openid_login', {provider: 'keycloak', _target_path: '/account'})`. Without
 `login_path`, the firewall starts the login with the (first) provider when a protected page is requested. Logging out
-also ends the session at the provider (`logout_at_provider: false` to disable).
+also ends the session at the provider (`logout_at_provider: false` to disable). The other way round works too: with
+the back-channel logout URL registered at the provider, logging out there ends the login in the application at its
+next request.
 
 Register these URLs at the provider, and check the configuration:
 

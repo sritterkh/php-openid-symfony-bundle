@@ -50,6 +50,8 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
     public const TOKEN_SUBJECT = 'sritterkh_openid.subject';
     public const TOKEN_SESSION = 'sritterkh_openid.sid';
     public const TOKEN_ROUTES = 'sritterkh_openid.routes';
+    /** Unix time of the login, compared with back-channel logouts of all sessions of the user. */
+    public const TOKEN_LOGIN_TIME = 'sritterkh_openid.login_time';
 
     private const COOKIE_ATTRIBUTE = '_sritterkh_openid_cookie';
     private const TARGET_ATTRIBUTE = '_sritterkh_openid_target';
@@ -133,6 +135,7 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
                 self::TOKEN_SUBJECT => $login->subject(),
                 self::TOKEN_SESSION => $login->result->idToken->sessionId(),
                 self::TOKEN_ROUTES => $this->routes(),
+                self::TOKEN_LOGIN_TIME => $this->relyingParties->environment->clock->now()->getTimestamp(),
             ]);
         }
 

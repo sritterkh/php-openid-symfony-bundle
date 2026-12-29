@@ -15,6 +15,7 @@ use Sritterkh\OpenIdBundle\Provider\ProviderRegistry;
 use Sritterkh\OpenIdBundle\Provider\RelyingPartyFactory;
 use Sritterkh\OpenIdBundle\Security\LogoutSubscriber;
 use Sritterkh\OpenIdBundle\Security\OpenIdAuthenticator;
+use Sritterkh\OpenIdBundle\Security\SessionGuard;
 use Sritterkh\OpenIdBundle\Tests\Functional\App\TestKernel;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -24,6 +25,7 @@ use Symfony\Component\Security\Http\SecurityRequestAttributes;
 #[CoversClass(OpenIdAuthenticator::class)]
 #[CoversClass(OpenIdController::class)]
 #[CoversClass(LogoutSubscriber::class)]
+#[CoversClass(SessionGuard::class)]
 #[CoversClass(TransactionCookies::class)]
 final class LoginTest extends WebTestCase
 {
@@ -201,6 +203,81 @@ final class LoginTest extends WebTestCase
         self::assertResponseRedirects('/');
         $this->browser->request('GET', '/protected');
         self::assertResponseRedirects('/openid/op/login');
+    }
+
+    #[Test]
+    public function backChannelLogoutsEndTheLoginsOfTheProviderSession(): void
+    {
+        $this->signIn('alice');
+        $this->browser->request('GET', '/protected');
+        self::assertResponseIsSuccessful();
+
+        $this->browser->request('POST', '/openid/op/backchannel-logout', ['logout_token' => $this->provider->logoutToken('symfony', 'alice', 'sid-alice')]);
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame('no-store, private', $this->browser->getResponse()->headers->get('Cache-Control'));
+
+        $this->browser->request('GET', '/protected');
+        self::assertResponseRedirects('/openid/op/login');
+    }
+
+    #[Test]
+    public function backChannelLogoutsOfTheUserEndAllItsLogins(): void
+    {
+        $this->signIn('alice');
+        $this->browser->request('POST', '/openid/op/backchannel-logout', ['logout_token' => $this->provider->logoutToken('symfony', 'alice')]);
+        self::assertResponseStatusCodeSame(200);
+
+        $this->browser->request('GET', '/protected');
+        self::assertResponseRedirects('/openid/op/login');
+    }
+
+    #[Test]
+    public function backChannelLogoutsOfOtherSessionsKeepTheLogin(): void
+    {
+        $this->signIn('alice');
+        $this->browser->request('POST', '/openid/op/backchannel-logout', ['logout_token' => $this->provider->logoutToken('symfony', 'alice', 'sid-other')]);
+        self::assertResponseStatusCodeSame(200);
+
+        $this->browser->request('GET', '/protected');
+        self::assertResponseIsSuccessful();
+    }
+
+    #[Test]
+    public function invalidLogoutTokensAreRejected(): void
+    {
+        $this->signIn('alice');
+        $this->browser->request('POST', '/openid/op/backchannel-logout', ['logout_token' => $this->provider->logoutToken('other-client', 'alice', 'sid-alice')]);
+        self::assertResponseStatusCodeSame(400);
+        $this->browser->request('POST', '/openid/op/backchannel-logout');
+        self::assertResponseStatusCodeSame(400);
+
+        $this->browser->request('GET', '/protected');
+        self::assertResponseIsSuccessful();
+    }
+
+    #[Test]
+    public function frontChannelLogoutsEndTheLoginsOfTheProviderSession(): void
+    {
+        $this->signIn('alice');
+        $this->browser->request('GET', '/openid/op/frontchannel-logout?' . http_build_query(['iss' => 'https://op.test', 'sid' => 'sid-alice']));
+        self::assertResponseIsSuccessful();
+        self::assertFalse($this->browser->getResponse()->headers->has('X-Frame-Options'));
+
+        $this->browser->request('GET', '/protected');
+        self::assertResponseRedirects('/openid/op/login');
+    }
+
+    #[Test]
+    public function frontChannelLogoutsRequireTheProviderSession(): void
+    {
+        $this->signIn('alice');
+        $this->browser->request('GET', '/openid/op/frontchannel-logout?' . http_build_query(['iss' => 'https://other.test', 'sid' => 'sid-alice']));
+        self::assertResponseStatusCodeSame(400);
+        $this->browser->request('GET', '/openid/op/frontchannel-logout');
+        self::assertResponseStatusCodeSame(400);
+
+        $this->browser->request('GET', '/protected');
+        self::assertResponseIsSuccessful();
     }
 
     #[Test]

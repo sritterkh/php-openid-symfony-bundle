@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sritterkh\OpenIdBundle\Security\Factory;
 
 use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\AuthenticatorFactoryInterface;
+use Symfony\Bundle\SecurityBundle\DependencyInjection\Security\Factory\FirewallListenerFactoryInterface;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\NodeDefinition;
 use Symfony\Component\DependencyInjection\ChildDefinition;
@@ -23,10 +24,11 @@ use Symfony\Component\DependencyInjection\Reference;
  *                 login_path: /login             # page with the login buttons; default: start the login at once
  *                 routes: sritterkh_openid       # prefix of the route names; one set of routes per firewall
  */
-final class OpenIdFactory implements AuthenticatorFactoryInterface
+final class OpenIdFactory implements AuthenticatorFactoryInterface, FirewallListenerFactoryInterface
 {
     public const KEY = 'openid';
     public const AUTHENTICATOR = 'sritterkh_openid.security.authenticator';
+    public const SESSION_GUARD = 'sritterkh_openid.security.session_guard';
 
     public function getPriority(): int
     {
@@ -90,5 +92,17 @@ final class OpenIdFactory implements AuthenticatorFactoryInterface
             ->replaceArgument('$failureHandler', ($handler = $string('failure_handler')) !== null ? new Reference($handler) : null);
 
         return $id;
+    }
+
+    /**
+     * Ends logins of the firewall whose provider session was logged out (back- and front-channel logout).
+     *
+     * @param array<string, mixed> $config
+     *
+     * @return list<string>
+     */
+    public function createListeners(ContainerBuilder $container, string $firewallName, array $config): array
+    {
+        return [self::SESSION_GUARD];
     }
 }
