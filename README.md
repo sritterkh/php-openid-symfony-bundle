@@ -10,9 +10,6 @@ Part of [php-openid](https://github.com/sritterkh/php-openid). Built on
 (RFC 9207), pushed authorization requests and full ID token validation are always on. Security profiles (OAuth 2.1,
 FAPI 2.0), signed request objects, DPoP and mutual TLS each need one configuration entry.
 
-> [!WARNING]
-> Under development, not yet released.
-
 > [!NOTE]
 > This is a read-only split of the php-openid monorepository. Please open issues and pull requests
 > [there](https://github.com/sritterkh/php-openid).
