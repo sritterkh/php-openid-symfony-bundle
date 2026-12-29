@@ -182,8 +182,8 @@ Logout
 ------
 
 When a user who signed in with a provider logs out, the bundle redirects to the provider's end-session endpoint
-(RP-initiated logout) and back to ``sritterkh_openid_logged_out``, then to ``_target_path`` of the logout request or
-``logout_target``.
+(RP-initiated logout) and back to ``sritterkh_openid_logged_out``, then to ``_target_path`` of the logout request,
+the target other logout listeners chose (e.g. ``logout.target`` of the firewall), or ``logout_target``.
 
 Checking the configuration
 --------------------------

@@ -78,7 +78,7 @@ final class TestKernel extends Kernel
                     'lazy' => true,
                     'provider' => 'openid',
                     'openid' => ['user_loader' => 'sritterkh_openid.user_loader.claims', 'routes' => 'second', 'providers' => ['op'], 'failure_path' => '/second/failed'],
-                    'logout' => ['path' => '/second/logout', 'target' => '/'],
+                    'logout' => ['path' => '/second/logout', 'target' => '/second/goodbye'],
                 ],
                 'main' => [
                     'lazy' => true,

@@ -22,3 +22,6 @@ All notable changes to `sritterkh/symfony-bundle` are documented in this file. T
 - Several firewalls with their own set of routes (option `routes` of the authenticator); failed logins return to the
   page where they started unless `failure_path` or `login_path` is set; `ClaimReferenceProvider` for claims referred
   to by mapping rules of integrations built on the bundle.
+- The logout at the provider runs after the other logout listeners and keeps their target for the return, so
+  applications and frameworks that redirect after the logout themselves (e.g. Contao) still end the provider session.
+- German translations of the error messages (domain `security`).

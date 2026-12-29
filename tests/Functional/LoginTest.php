@@ -132,6 +132,11 @@ final class LoginTest extends WebTestCase
         $logout = (string) $this->browser->getResponse()->headers->get('Location');
         parse_str((string) parse_url($logout, \PHP_URL_QUERY), $logoutQuery);
         self::assertSame('http://localhost/second/op/logged-out', $logoutQuery['post_logout_redirect_uri'] ?? null);
+        self::assertIsString($logoutQuery['state'] ?? null);
+
+        // Back from the provider: to the target of the firewall's logout, which the logout at the provider replaced.
+        $this->browser->request('GET', '/second/op/logged-out?state=' . rawurlencode($logoutQuery['state']));
+        self::assertResponseRedirects('/second/goodbye');
     }
 
     #[Test]
