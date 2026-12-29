@@ -2,8 +2,8 @@ OpenID Connect for Symfony
 ==========================
 
 The bundle signs users in with any OpenID Provider (Keycloak, Microsoft Entra ID, Google, Auth0, Bare.ID and others)
-through a Symfony security authenticator. It is secure by default: PKCE, issuer identification (RFC 9207), pushed
-authorization requests when the provider supports them and complete ID token validation.
+through a Symfony security authenticator. Without any extra configuration it uses PKCE, issuer identification
+(RFC 9207), pushed authorization requests when the provider supports them, and full ID token validation.
 
 Installation
 ------------
@@ -124,8 +124,8 @@ Firewall
 Several firewalls
 ~~~~~~~~~~~~~~~~~
 
-Applications with several firewalls — a frontend and a backend, for example — need a set of routes per firewall, so
-the callback reaches the right one. Define routes named ``{prefix}_login``, ``{prefix}_callback``,
+Applications with several firewalls, such as a frontend and a backend, need a set of routes per firewall so that the
+callback reaches the right one. Define routes named ``{prefix}_login``, ``{prefix}_callback``,
 ``{prefix}_initiate``, ``{prefix}_logged_out``, ``{prefix}_request_object``, ``{prefix}_backchannel_logout`` and
 ``{prefix}_frontchannel_logout`` with the actions of
 ``Sritterkh\OpenIdBundle\Controller\OpenIdController`` below the firewall's pattern, and name the prefix in
