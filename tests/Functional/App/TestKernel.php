@@ -96,6 +96,15 @@ final class TestKernel extends Kernel
                     'access' => ['rules' => [['claim' => 'groups', 'value' => 'members']]],
                     'roles' => ['mapping' => [['claim' => 'groups', 'value' => 'admins', 'role' => 'ROLE_ADMIN']]],
                 ],
+                // Roles only in the access token, as with Keycloak.
+                'kc' => [
+                    'issuer' => 'https://op.test',
+                    'client' => ['id' => 'symfony', 'authentication' => ['method' => 'client_secret_basic', 'secret' => self::CLIENT_SECRET]],
+                    'scopes' => ['profile', 'email'],
+                    'user_identifier_claim' => 'id_token:email',
+                    'access' => ['rules' => [['claim' => 'access_token:realm_access.roles', 'value' => 'member']]],
+                    'roles' => ['mapping' => [['claim' => 'access_token:realm_access.roles', 'value' => 'admin', 'role' => 'ROLE_ADMIN']]],
+                ],
             ],
         ]);
         $container->services()->set('test.provider')->synthetic()->public();

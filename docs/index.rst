@@ -81,6 +81,20 @@ Besides the keys above, a provider takes the complete array schema of ``sritterk
 (``jar``, ``dpop``, ``mtls``) and ``openid_connect``. Secrets and keys resolved by the container
 (``%env(...)%``) are used as they are; references such as ``file:///run/secrets/oidc`` work, too.
 
+``user_identifier_claim``, the access conditions and the role mapping name claims. Claims come from the ID token and the UserInfo response combined. A prefix takes a claim from one source:
+``id_token:groups``, ``userinfo:groups`` or ``access_token:roles``. Claims of the access token are available if the provider
+issues access tokens as JWT (RFC 9068), e.g. Keycloak's ``access_token:realm_access.roles`` or the ``roles`` of Microsoft
+Entra ID; they are then read automatically and verified with the keys of the provider. Nested claims are addressed
+with dots; a claim whose name contains dots itself (a URL) takes precedence.
+
+.. code-block:: yaml
+
+    access:
+        rules: [{ claim: 'access_token:realm_access.roles', value: symfony }]
+    roles:
+        mapping:
+            - { claim: 'access_token:resource_access.symfony.roles', value: admin, role: ROLE_ADMIN }
+
 Firewall
 --------
 

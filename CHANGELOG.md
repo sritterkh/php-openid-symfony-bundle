@@ -16,3 +16,6 @@ All notable changes to `sritterkh/symfony-bundle` are documented in this file. T
   transactions in an encrypted cookie bound to the browser; open redirect protection.
 - RP-initiated logout at the provider.
 - Command `sritterkh:openid:assess`: URLs to register, security grade and findings, `--min-grade` for pipelines.
+- Claims from one source in access conditions, mappings and the user identifier: `id_token:…`, `userinfo:…` and
+  `access_token:…` (access tokens issued as JWT, read automatically when referenced), nested claims with dots, e.g.
+  `access_token:realm_access.roles`.

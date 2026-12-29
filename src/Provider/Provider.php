@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Sritterkh\OpenIdBundle\Provider;
 
+use Sritterkh\IntegrationKit\Access\AccessCondition;
 use Sritterkh\IntegrationKit\Access\AccessRules;
+use Sritterkh\IntegrationKit\Claims\ClaimSet;
 use Sritterkh\OAuth\Exception\ConfigurationException;
 use Sritterkh\OAuth\Exception\ProfileViolationException;
 use Sritterkh\OAuth\Extension\ExtensionRegistry;
@@ -69,7 +71,12 @@ final readonly class Provider
      */
     public function relyingPartyConfiguration(string $redirectUri, ?string $postLogoutRedirectUri, ?RequestObjectPublisher $publisher = null): RelyingPartyConfiguration
     {
-        $config = $this->protocol;
+        // Claims of the access token ("access_token:roles") are read if the bundle configuration refers to them.
+        $config = ClaimSet::enableAccessTokenClaims($this->protocol, [
+            ...$this->access->references(),
+            $this->userIdentifierClaim,
+            ...array_map(static fn(array $rule): string => $rule['claim'], $this->roleMapping),
+        ]);
         $config['redirect_uris'] = [$redirectUri];
         if ($postLogoutRedirectUri !== null) {
             $options = \is_array($config['openid_connect'] ?? null) ? $config['openid_connect'] : [];
@@ -81,23 +88,19 @@ final readonly class Provider
     }
 
     /**
-     * Roles of a user: the default roles plus the mapped ones.
+     * Roles of a user: the default roles plus the mapped ones. Claims are references of {@see ClaimSet}, e.g.
+     * "groups" or "access_token:realm_access.roles".
      *
-     * @param array<string, mixed> $claims
+     * @param ClaimSet|array<string, mixed> $claims
      *
      * @return list<string>
      */
-    public function rolesFor(array $claims): array
+    public function rolesFor(ClaimSet|array $claims): array
     {
         $roles = $this->defaultRoles;
         foreach ($this->roleMapping as $rule) {
-            $value = $claims[$rule['claim']] ?? null;
-            $values = \is_array($value) ? $value : [$value];
-            foreach ($values as $candidate) {
-                if (\is_scalar($candidate) && self::text($candidate) === $rule['value']) {
-                    $roles[] = $rule['role'];
-                    break;
-                }
+            if (new AccessCondition($rule['claim'], $rule['value'])->matches($claims)) {
+                $roles[] = $rule['role'];
             }
         }
 

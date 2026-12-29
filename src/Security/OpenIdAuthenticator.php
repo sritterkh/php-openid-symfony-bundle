@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sritterkh\OpenIdBundle\Security;
 
 use Psr\Log\LoggerInterface;
+use Sritterkh\IntegrationKit\Claims\ClaimSet;
 use Sritterkh\IntegrationKit\Http\TargetPath;
 use Sritterkh\IntegrationKit\Http\TransactionCookie;
 use Sritterkh\OAuth\Exception\ErrorCode;
@@ -98,13 +99,13 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
             throw new CustomUserMessageAuthenticationException('Signing in with the login provider failed. Please try again.');
         }
 
-        $claims = $result->claims()->all();
+        $claims = ClaimSet::fromResult($result);
         if (!$provider->access->allows($claims)) {
             $this->logger->notice('Login with provider "{provider}" refused by the access conditions.', ['provider' => $provider->identifier]);
 
             throw new CustomUserMessageAccountStatusException('Your account at the login provider does not have access to this application.');
         }
-        $identifier = $claims[$provider->userIdentifierClaim] ?? null;
+        $identifier = $claims->get($provider->userIdentifierClaim);
         if (!\is_string($identifier) || $identifier === '') {
             $this->logger->warning('The ID token of provider "{provider}" has no claim "{claim}" to identify the user.', ['provider' => $provider->identifier, 'claim' => $provider->userIdentifierClaim]);
 

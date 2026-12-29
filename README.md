@@ -69,7 +69,9 @@ security:
 ```
 
 The authenticator completes the login at the callback route, checks the access conditions and loads the user by the
-claim `user_identifier_claim` from the user provider of the firewall. Alternatives:
+claim `user_identifier_claim` from the user provider of the firewall. Claims can also be taken from one source,
+including the access token: `access_token:realm_access.roles`, `userinfo:department`, `id_token:email` (see
+[docs/index.rst](docs/index.rst)). Alternatives:
 
 - `openid: { user_loader: App\Security\OidcUserLoader }`: a service implementing `OpenIdUserLoader`, e.g. to find users
   by issuer and subject and create them at the first login.

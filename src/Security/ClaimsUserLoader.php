@@ -20,7 +20,7 @@ final class ClaimsUserLoader implements OpenIdUserLoader
         $claims = $login->claims();
         return new OpenIdUser(
             $login->userIdentifier,
-            $login->provider->rolesFor($claims),
+            $login->provider->rolesFor($login->claimSet()),
             $login->provider->identifier,
             $login->issuer(),
             $login->subject(),

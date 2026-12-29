@@ -39,7 +39,7 @@ final class LoginTest extends WebTestCase
         $this->browser = self::createClient();
         $this->browser->disableReboot();
         $this->provider = new FakeOpenIdProvider('https://op.test', new FrozenClock(new DateTimeImmutable()))
-            ->registerClient('symfony', TestKernel::CLIENT_SECRET, ['http://localhost/openid/op/callback'])
+            ->registerClient('symfony', TestKernel::CLIENT_SECRET, ['http://localhost/openid/op/callback', 'http://localhost/openid/kc/callback'])
             ->allowPostLogoutRedirect('symfony', 'http://localhost/openid/op/logged-out')
             ->addUser('alice', ['email' => 'alice@example.org', 'email_verified' => true, 'name' => 'Alice', 'groups' => ['members']])
             ->addUser('admin', ['email' => 'admin@example.org', 'email_verified' => true, 'groups' => ['members', 'admins']])
@@ -69,6 +69,24 @@ final class LoginTest extends WebTestCase
 
         $this->browser->request('GET', '/admin');
         self::assertSame('admin@example.org ROLE_USER,ROLE_ADMIN', $this->browser->getResponse()->getContent());
+    }
+
+    #[Test]
+    public function rolesAndAccessConditionsCanUseTheClaimsOfTheAccessToken(): void
+    {
+        $this->provider->issueJwtAccessTokens(['admin' => ['realm_access' => ['roles' => ['member', 'admin']]], 'alice' => ['realm_access' => ['roles' => ['guest']]]]);
+
+        $this->browser->request('GET', '/openid/kc/login?_target_path=/admin');
+        $this->browser->request('GET', $this->provider->authorize((string) $this->browser->getResponse()->headers->get('Location'), 'admin'));
+        self::assertResponseRedirects('/admin');
+        $this->browser->request('GET', '/admin');
+        self::assertSame('admin@example.org ROLE_USER,ROLE_ADMIN', $this->browser->getResponse()->getContent());
+
+        $this->browser->request('GET', '/logout');
+        $this->browser->getCookieJar()->clear();
+        $this->browser->request('GET', '/openid/kc/login');
+        $this->browser->request('GET', $this->provider->authorize((string) $this->browser->getResponse()->headers->get('Location'), 'alice'));
+        self::assertResponseRedirects('/', message: 'alice lacks the role "member" in the access token');
     }
 
     #[Test]
