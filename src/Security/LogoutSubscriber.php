@@ -43,16 +43,18 @@ final readonly class LogoutSubscriber implements EventSubscriberInterface
         }
         $identifier = $token->getAttribute(OpenIdAuthenticator::TOKEN_PROVIDER);
         $idToken = $token->hasAttribute(OpenIdAuthenticator::TOKEN_ID_TOKEN) ? $token->getAttribute(OpenIdAuthenticator::TOKEN_ID_TOKEN) : null;
+        $routes = $token->hasAttribute(OpenIdAuthenticator::TOKEN_ROUTES) ? $token->getAttribute(OpenIdAuthenticator::TOKEN_ROUTES) : null;
+        $routes = \is_string($routes) ? $routes : RelyingPartyFactory::DEFAULT_ROUTES;
         try {
             $provider = \is_string($identifier) ? $this->providers->find($identifier) : null;
             if ($provider === null || !$provider->logoutAtProvider) {
                 return;
             }
-            $logout = $this->relyingParties->create($provider)->logout();
+            $logout = $this->relyingParties->create($provider, $routes)->logout();
             if (!$logout->isSupported()) {
                 return;
             }
-            $redirect = $logout->start(new LogoutRequest(\is_string($idToken) ? $idToken : null, $this->relyingParties->postLogoutRedirectUri($provider)));
+            $redirect = $logout->start(new LogoutRequest(\is_string($idToken) ? $idToken : null, $this->relyingParties->postLogoutRedirectUri($provider, $routes)));
         } catch (OAuthException $exception) {
             $this->logger->warning('The logout at provider "{provider}" cannot be started: {message}', ['provider' => $identifier, 'message' => $exception->getMessage()]);
 

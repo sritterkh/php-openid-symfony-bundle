@@ -49,12 +49,13 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
     public const TOKEN_ISSUER = 'sritterkh_openid.issuer';
     public const TOKEN_SUBJECT = 'sritterkh_openid.subject';
     public const TOKEN_SESSION = 'sritterkh_openid.sid';
+    public const TOKEN_ROUTES = 'sritterkh_openid.routes';
 
     private const COOKIE_ATTRIBUTE = '_sritterkh_openid_cookie';
     private const TARGET_ATTRIBUTE = '_sritterkh_openid_target';
 
     /**
-     * @param array{providers: list<string>, default_target_path: string, failure_path: string|null, login_path: string|null} $options
+     * @param array{providers: list<string>, default_target_path: string, failure_path: string|null, login_path: string|null, routes?: string} $options
      */
     public function __construct(
         private readonly ProviderRegistry $providers,
@@ -70,7 +71,7 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
 
     public function supports(Request $request): bool
     {
-        return $request->attributes->get('_route') === RelyingPartyFactory::ROUTE_CALLBACK;
+        return $request->attributes->get('_route') === $this->routes() . RelyingPartyFactory::CALLBACK;
     }
 
     public function authenticate(Request $request): Passport
@@ -82,7 +83,7 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
         $state = \is_string($parameters['state'] ?? null) ? $parameters['state'] : null;
 
         try {
-            $result = $this->relyingParties->create($provider)->handleCallback($this->psr->createRequest($request), $cookie);
+            $result = $this->relyingParties->create($provider, $this->routes())->handleCallback($this->psr->createRequest($request), $cookie);
         } catch (OAuthException $exception) {
             $this->logger->warning('Login with provider "{provider}" failed: {message}', ['provider' => $provider->identifier, 'message' => $exception->getMessage(), 'code' => $exception->errorCode()->value]);
 
@@ -95,7 +96,7 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
             $data = $state !== null ? $cookie->dataOf($state) : null;
             $request->attributes->set(self::TARGET_ATTRIBUTE, TargetPath::sanitize($data['target'] ?? null));
         }
-        if ($result->transaction?->redirectUri !== $this->relyingParties->redirectUri($provider)) {
+        if ($result->transaction?->redirectUri !== $this->relyingParties->redirectUri($provider, $this->routes())) {
             throw new CustomUserMessageAuthenticationException('Signing in with the login provider failed. Please try again.');
         }
 
@@ -131,6 +132,7 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
                 self::TOKEN_ISSUER => $login->issuer(),
                 self::TOKEN_SUBJECT => $login->subject(),
                 self::TOKEN_SESSION => $login->result->idToken->sessionId(),
+                self::TOKEN_ROUTES => $this->routes(),
             ]);
         }
 
@@ -157,7 +159,9 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
         if ($request->hasSession()) {
             $request->getSession()->set(SecurityRequestAttributes::AUTHENTICATION_ERROR, $exception);
         }
-        $path = $this->options['failure_path'] ?? $this->options['login_path'] ?? '/';
+        // Without a failure page: back to the page where the login started, e.g. a page with a login form.
+        $target = $request->attributes->get(self::TARGET_ATTRIBUTE);
+        $path = $this->options['failure_path'] ?? $this->options['login_path'] ?? (\is_string($target) ? $target : '/');
 
         return $this->withCookie($request, $this->httpUtils->createRedirectResponse($request, $path));
     }
@@ -172,7 +176,15 @@ final class OpenIdAuthenticator extends AbstractAuthenticator implements Authent
         }
         $allowed = $this->options['providers'] !== [] ? $this->options['providers'] : $this->providers->identifiers();
 
-        return new RedirectResponse($this->relyingParties->loginUrl($allowed[0] ?? ''));
+        return new RedirectResponse($this->relyingParties->loginUrl($allowed[0] ?? '', $this->routes()));
+    }
+
+    /**
+     * The prefix of the set of routes this authenticator handles.
+     */
+    private function routes(): string
+    {
+        return $this->options['routes'] ?? RelyingPartyFactory::DEFAULT_ROUTES;
     }
 
     private function provider(mixed $identifier): Provider

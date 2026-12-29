@@ -21,6 +21,7 @@ use Symfony\Component\DependencyInjection\Reference;
  *                 user_loader: App\Security\UserLoader
  *                 default_target_path: /
  *                 login_path: /login             # page with the login buttons; default: start the login at once
+ *                 routes: sritterkh_openid       # prefix of the route names; one set of routes per firewall
  */
 final class OpenIdFactory implements AuthenticatorFactoryInterface
 {
@@ -60,6 +61,11 @@ final class OpenIdFactory implements AuthenticatorFactoryInterface
                     ->info('Path or route of the page with the login buttons; default: the entry point starts the login with the (first) provider.')
                     ->defaultNull()
                 ->end()
+                ->scalarNode('routes')
+                    ->info('Prefix of the names of the routes this firewall handles ("{prefix}_login", "{prefix}_callback", …); one set of routes per firewall.')
+                    ->defaultValue('sritterkh_openid')
+                    ->cannotBeEmpty()
+                ->end()
             ->end();
     }
 
@@ -78,6 +84,7 @@ final class OpenIdFactory implements AuthenticatorFactoryInterface
                 'default_target_path' => $string('default_target_path') ?? '/',
                 'failure_path' => $string('failure_path'),
                 'login_path' => $string('login_path'),
+                'routes' => $string('routes') ?? 'sritterkh_openid',
             ])
             ->replaceArgument('$userLoader', ($loader = $string('user_loader')) !== null ? new Reference($loader) : null)
             ->replaceArgument('$failureHandler', ($handler = $string('failure_handler')) !== null ? new Reference($handler) : null);

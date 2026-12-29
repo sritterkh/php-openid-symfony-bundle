@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sritterkh\OpenIdBundle\Tests\Functional\App;
 
 use Psr\Log\NullLogger;
+use Sritterkh\OpenIdBundle\Controller\OpenIdController;
 use Sritterkh\OpenIdBundle\SritterkhOpenIdBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
@@ -71,6 +72,14 @@ final class TestKernel extends Kernel
         $container->extension('security', [
             'providers' => ['openid' => ['id' => 'sritterkh_openid.user_provider']],
             'firewalls' => [
+                // A second firewall with its own set of routes, as in applications with a frontend and a backend.
+                'second' => [
+                    'pattern' => '^/second',
+                    'lazy' => true,
+                    'provider' => 'openid',
+                    'openid' => ['user_loader' => 'sritterkh_openid.user_loader.claims', 'routes' => 'second', 'providers' => ['op'], 'failure_path' => '/second/failed'],
+                    'logout' => ['path' => '/second/logout', 'target' => '/'],
+                ],
                 'main' => [
                     'lazy' => true,
                     'provider' => 'openid',
@@ -81,6 +90,7 @@ final class TestKernel extends Kernel
             'access_control' => [
                 ['path' => '^/admin', 'roles' => 'ROLE_ADMIN'],
                 ['path' => '^/protected', 'roles' => 'ROLE_USER'],
+                ['path' => '^/second/area', 'roles' => 'ROLE_USER'],
             ],
         ]);
         $container->extension('sritterkh_openid', [
@@ -108,6 +118,7 @@ final class TestKernel extends Kernel
             ],
         ]);
         $container->services()->set('test.provider')->synthetic()->public();
+        $container->services()->set(TestClaimReferences::class)->autoconfigure();
         $container->services()->set('logger', NullLogger::class);
         $container->services()->set('cache.app', ArrayAdapter::class);
     }
@@ -118,5 +129,12 @@ final class TestKernel extends Kernel
         $routes->add('protected', '/protected')->controller([self::class, 'protectedPage']);
         $routes->add('admin', '/admin')->controller([self::class, 'protectedPage']);
         $routes->add('logout', '/logout')->methods(['GET']);
+        foreach (['login' => 'login', 'callback' => 'callback', 'logged_out' => 'loggedOut'] as $name => $action) {
+            $routes->add('second_' . $name, '/second/{provider}/' . str_replace('_', '-', $name))->controller([OpenIdController::class, $action]);
+        }
+        $routes->add('second_initiate', '/second/{provider}/initiate')->controller([OpenIdController::class, 'initiate']);
+        $routes->add('second_request_object', '/second/{provider}/request-object/{id}')->controller([OpenIdController::class, 'requestObject']);
+        $routes->add('second_area', '/second/area')->controller([self::class, 'protectedPage']);
+        $routes->add('second_logout', '/second/logout')->methods(['GET']);
     }
 }

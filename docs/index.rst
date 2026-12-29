@@ -110,10 +110,33 @@ Firewall
                     providers: [keycloak]        # default: all providers
                     user_loader: ~               # service implementing OpenIdUserLoader
                     default_target_path: /
-                    failure_path: ~              # default: login_path, or /
+                    failure_path: ~              # default: login_path, or the page where the login started
                     login_path: ~                # page with login buttons
+                    routes: sritterkh_openid     # prefix of the route names, see below
                 logout:
                     path: /logout
+
+Several firewalls
+~~~~~~~~~~~~~~~~~
+
+Applications with several firewalls — a frontend and a backend, for example — need a set of routes per firewall, so
+the callback reaches the right one. Define routes named ``{prefix}_login``, ``{prefix}_callback``,
+``{prefix}_initiate``, ``{prefix}_logged_out`` and ``{prefix}_request_object`` with the actions of
+``Sritterkh\OpenIdBundle\Controller\OpenIdController`` below the firewall's pattern, and name the prefix in
+``routes``. Each set has its own redirect URIs at the provider.
+
+.. code-block:: yaml
+
+    # config/routes.yaml
+    admin_openid_login:
+        path: /admin/openid/{provider}/login
+        controller: Sritterkh\OpenIdBundle\Controller\OpenIdController::login
+    admin_openid_callback:
+        path: /admin/openid/{provider}/callback
+        controller: Sritterkh\OpenIdBundle\Controller\OpenIdController::callback
+    # … _initiate, _logged_out, _request_object
+
+    # config/packages/security.yaml: firewalls.admin.openid.routes: admin_openid
 
 Loading users
 ~~~~~~~~~~~~~
@@ -136,6 +159,10 @@ at the first login:
         }
     }
 
+Services implementing ``Sritterkh\OpenIdBundle\Provider\ClaimReferenceProvider`` name the claims your own
+mapping rules refer to; if one refers to the access token (``access_token:roles``), its claims are read for that
+provider.
+
 For applications without users of their own, ``sritterkh_openid.user_loader.claims`` creates an ``OpenIdUser``
 from the claims, with the provider's roles; configure ``sritterkh_openid.user_provider`` as user provider.
 
@@ -148,8 +175,8 @@ Login links and errors
     {% if error %}{{ error.messageKey|trans(error.messageData, 'security') }}{% endif %}
 
 Errors are stored for ``AuthenticationUtils::getLastAuthenticationError()``. Targets must be paths of the
-application. The token carries the attributes ``sritterkh_openid.provider``, ``.issuer``, ``.subject``, ``.sid``
-and ``.id_token``.
+application. The token carries the attributes ``sritterkh_openid.provider``, ``.issuer``, ``.subject``, ``.sid``,
+``.id_token`` and ``.routes``.
 
 Logout
 ------

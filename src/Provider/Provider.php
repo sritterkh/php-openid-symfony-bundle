@@ -66,16 +66,19 @@ final readonly class Provider
     /**
      * The protocol configuration for the given URLs of the application.
      *
+     * @param list<string> $claimReferences claims referenced outside the provider configuration
+     *
      * @throws ConfigurationException
      * @throws ProfileViolationException
      */
-    public function relyingPartyConfiguration(string $redirectUri, ?string $postLogoutRedirectUri, ?RequestObjectPublisher $publisher = null): RelyingPartyConfiguration
+    public function relyingPartyConfiguration(string $redirectUri, ?string $postLogoutRedirectUri, ?RequestObjectPublisher $publisher = null, array $claimReferences = []): RelyingPartyConfiguration
     {
         // Claims of the access token ("access_token:roles") are read if the bundle configuration refers to them.
         $config = ClaimSet::enableAccessTokenClaims($this->protocol, [
             ...$this->access->references(),
             $this->userIdentifierClaim,
             ...array_map(static fn(array $rule): string => $rule['claim'], $this->roleMapping),
+            ...$claimReferences,
         ]);
         $config['redirect_uris'] = [$redirectUri];
         if ($postLogoutRedirectUri !== null) {

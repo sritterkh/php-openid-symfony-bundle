@@ -19,3 +19,6 @@ All notable changes to `sritterkh/symfony-bundle` are documented in this file. T
 - Claims from one source in access conditions, mappings and the user identifier: `id_token:…`, `userinfo:…` and
   `access_token:…` (access tokens issued as JWT, read automatically when referenced), nested claims with dots, e.g.
   `access_token:realm_access.roles`.
+- Several firewalls with their own set of routes (option `routes` of the authenticator); failed logins return to the
+  page where they started unless `failure_path` or `login_path` is set; `ClaimReferenceProvider` for claims referred
+  to by mapping rules of integrations built on the bundle.

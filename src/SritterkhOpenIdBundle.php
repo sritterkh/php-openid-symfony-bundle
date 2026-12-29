@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sritterkh\OpenIdBundle;
 
 use Sritterkh\OpenIdBundle\Controller\OpenIdController;
+use Sritterkh\OpenIdBundle\Provider\ClaimReferenceProvider;
 use Sritterkh\OpenIdBundle\Provider\ProviderRegistry;
 use Sritterkh\OpenIdBundle\Security\Factory\OpenIdFactory;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\SecurityExtension;
@@ -112,6 +113,7 @@ final class SritterkhOpenIdBundle extends AbstractBundle
             ->arg(2, new Reference(\is_string($config['cache'] ?? null) ? $config['cache'] : 'cache.app'));
         $services->get(ProviderRegistry::class)->arg(0, \is_array($config['providers'] ?? null) ? $config['providers'] : []);
         $services->get(OpenIdController::class)->arg(5, \is_string($config['logout_target'] ?? null) ? $config['logout_target'] : '/');
+        $builder->registerForAutoconfiguration(ClaimReferenceProvider::class)->addTag('sritterkh_openid.claim_references');
     }
 
     public function build(ContainerBuilder $container): void

@@ -11,51 +11,75 @@ use Sritterkh\OpenIdConnect\RelyingParty;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * Creates the relying party of a provider with the URLs of the application (routes of the bundle).
+ * Creates the relying party of a provider with the URLs of the application.
+ *
+ * The URLs come from a set of routes named "{prefix}_login", "{prefix}_callback", … — by default those of the bundle
+ * (prefix "sritterkh_openid"). Applications with several firewalls, e.g. a frontend and a backend, define a set of
+ * routes per firewall and name its prefix in the option "routes" of the authenticator.
  */
 final class RelyingPartyFactory
 {
-    public const ROUTE_LOGIN = 'sritterkh_openid_login';
-    public const ROUTE_CALLBACK = 'sritterkh_openid_callback';
-    public const ROUTE_INITIATE = 'sritterkh_openid_initiate';
-    public const ROUTE_LOGGED_OUT = 'sritterkh_openid_logged_out';
-    public const ROUTE_REQUEST_OBJECT = 'sritterkh_openid_request_object';
+    public const DEFAULT_ROUTES = 'sritterkh_openid';
+
+    public const ROUTE_LOGIN = self::DEFAULT_ROUTES . self::LOGIN;
+    public const ROUTE_CALLBACK = self::DEFAULT_ROUTES . self::CALLBACK;
+    public const ROUTE_INITIATE = self::DEFAULT_ROUTES . self::INITIATE;
+    public const ROUTE_LOGGED_OUT = self::DEFAULT_ROUTES . self::LOGGED_OUT;
+    public const ROUTE_REQUEST_OBJECT = self::DEFAULT_ROUTES . self::REQUEST_OBJECT;
+
+    /** Suffixes of the route names of a set. */
+    public const LOGIN = '_login';
+    public const CALLBACK = '_callback';
+    public const INITIATE = '_initiate';
+    public const LOGGED_OUT = '_logged_out';
+    public const REQUEST_OBJECT = '_request_object';
 
     /** @var array<string, RelyingParty> */
     private array $relyingParties = [];
 
+    /**
+     * @param iterable<ClaimReferenceProvider> $claimReferences claims referenced outside the provider configuration
+     */
     public function __construct(
         public readonly Environment $environment,
         private readonly UrlGeneratorInterface $urls,
+        private readonly iterable $claimReferences = [],
     ) {}
 
     /**
      * @throws OAuthException
      */
-    public function create(Provider $provider): RelyingParty
+    public function create(Provider $provider, string $routes = self::DEFAULT_ROUTES): RelyingParty
     {
-        return $this->relyingParties[$provider->identifier] ??= RelyingParty::create(
-            $provider->relyingPartyConfiguration($this->redirectUri($provider), $this->postLogoutRedirectUri($provider), $this->requestObjects($provider)),
+        $references = [];
+        foreach ($this->claimReferences as $contributor) {
+            array_push($references, ...$contributor->claimReferences($provider->identifier));
+        }
+
+        return $this->relyingParties[$provider->identifier . "\0" . $routes] ??= RelyingParty::create(
+            $provider->relyingPartyConfiguration($this->redirectUri($provider, $routes), $this->postLogoutRedirectUri($provider, $routes), $this->requestObjects($provider, $routes), $references),
             $this->environment,
         );
     }
 
     /**
      * The start of the login with a provider.
+     *
+     * @param array<string, string> $parameters additional query parameters, e.g. "_target_path"
      */
-    public function loginUrl(string $provider): string
+    public function loginUrl(string $provider, string $routes = self::DEFAULT_ROUTES, array $parameters = []): string
     {
-        return $this->urls->generate(self::ROUTE_LOGIN, ['provider' => $provider]);
+        return $this->urls->generate($routes . self::LOGIN, ['provider' => $provider] + $parameters);
     }
 
-    public function redirectUri(Provider $provider): string
+    public function redirectUri(Provider $provider, string $routes = self::DEFAULT_ROUTES): string
     {
-        return $this->url(self::ROUTE_CALLBACK, $provider);
+        return $this->url($routes . self::CALLBACK, $provider);
     }
 
-    public function postLogoutRedirectUri(Provider $provider): string
+    public function postLogoutRedirectUri(Provider $provider, string $routes = self::DEFAULT_ROUTES): string
     {
-        return $this->url(self::ROUTE_LOGGED_OUT, $provider);
+        return $this->url($routes . self::LOGGED_OUT, $provider);
     }
 
     /**
@@ -63,22 +87,38 @@ final class RelyingPartyFactory
      *
      * @return array<string, string>
      */
-    public function registration(Provider $provider): array
+    public function registration(Provider $provider, string $routes = self::DEFAULT_ROUTES): array
     {
         return [
-            'redirect_uris' => $this->redirectUri($provider),
-            'post_logout_redirect_uris' => $this->postLogoutRedirectUri($provider),
-            'initiate_login_uri' => $this->url(self::ROUTE_INITIATE, $provider),
+            'redirect_uris' => $this->redirectUri($provider, $routes),
+            'post_logout_redirect_uris' => $this->postLogoutRedirectUri($provider, $routes),
+            'initiate_login_uri' => $this->url($routes . self::INITIATE, $provider),
         ];
     }
 
     /**
      * Request objects passed by reference: kept in the cache until they expire, served by the route
-     * {@see self::ROUTE_REQUEST_OBJECT}.
+     * "{prefix}_request_object".
      */
-    public function requestObjects(Provider $provider): CacheRequestObjectPublisher
+    public function requestObjects(Provider $provider, string $routes = self::DEFAULT_ROUTES): CacheRequestObjectPublisher
     {
-        return new CacheRequestObjectPublisher($this->environment->cache, $this->url(self::ROUTE_REQUEST_OBJECT, $provider, ['id' => 'ID']), $this->environment->clock);
+        return new CacheRequestObjectPublisher($this->environment->cache, $this->url($routes . self::REQUEST_OBJECT, $provider, ['id' => 'ID']), $this->environment->clock);
+    }
+
+    /**
+     * The prefix of the set of routes a route belongs to, e.g. "sritterkh_openid" for "sritterkh_openid_callback".
+     */
+    public static function routesOf(mixed $route): string
+    {
+        if (\is_string($route)) {
+            foreach ([self::LOGIN, self::CALLBACK, self::INITIATE, self::LOGGED_OUT, self::REQUEST_OBJECT] as $suffix) {
+                if (str_ends_with($route, $suffix)) {
+                    return substr($route, 0, -\strlen($suffix));
+                }
+            }
+        }
+
+        return self::DEFAULT_ROUTES;
     }
 
     /**

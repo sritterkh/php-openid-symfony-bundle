@@ -20,6 +20,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use function Symfony\Component\DependencyInjection\Loader\Configurator\abstract_arg;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
@@ -42,7 +43,7 @@ return static function (ContainerConfigurator $container): void {
         ->args([abstract_arg('providers (sritterkh_openid.providers)')]);
 
     $services->set(RelyingPartyFactory::class)
-        ->args([service('sritterkh_openid.environment'), service('router')]);
+        ->args([service('sritterkh_openid.environment'), service('router'), tagged_iterator('sritterkh_openid.claim_references')]);
 
     $services->set(TransactionCookies::class)
         ->args([param('kernel.secret'), service('clock')->nullOnInvalid()])

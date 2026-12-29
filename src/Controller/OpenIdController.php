@@ -42,12 +42,13 @@ final readonly class OpenIdController
     public function login(Request $request, string $provider): Response
     {
         $provider = $this->provider($provider);
+        $routes = RelyingPartyFactory::routesOf($request->attributes->get('_route'));
         $authenticationRequest = new AuthenticationRequest();
         if ($request->query->get('register') === '1') {
             $authenticationRequest = $authenticationRequest->forRegistration();
         }
 
-        return $this->start($request, $provider, $authenticationRequest, TargetPath::sanitize($request->query->get(self::TARGET_PARAMETER)));
+        return $this->start($request, $provider, $routes, $authenticationRequest, TargetPath::sanitize($request->query->get(self::TARGET_PARAMETER)));
     }
 
     /**
@@ -57,8 +58,9 @@ final readonly class OpenIdController
     public function initiate(Request $request, string $provider): Response
     {
         $provider = $this->provider($provider);
+        $routes = RelyingPartyFactory::routesOf($request->attributes->get('_route'));
         try {
-            $login = $this->relyingParties->create($provider)->initiateLogin($this->psr->createRequest($request), [$request->getSchemeAndHttpHost() . $request->getBasePath() . '/']);
+            $login = $this->relyingParties->create($provider, $routes)->initiateLogin($this->psr->createRequest($request), [$request->getSchemeAndHttpHost() . $request->getBasePath() . '/']);
         } catch (OAuthException $exception) {
             $this->logger->notice('A third-party initiated login of provider "{provider}" was refused: {message}', ['provider' => $provider->identifier, 'message' => $exception->getMessage()]);
 
@@ -66,7 +68,7 @@ final readonly class OpenIdController
         }
         $target = parse_url($login->targetLinkUri ?? '', \PHP_URL_PATH);
 
-        return $this->start($request, $provider, $login->authenticationRequest(), TargetPath::sanitize($target));
+        return $this->start($request, $provider, $routes, $login->authenticationRequest(), TargetPath::sanitize($target));
     }
 
     /**
@@ -87,7 +89,7 @@ final readonly class OpenIdController
         $target = $this->logoutTarget;
         if ($pending !== null && isset($pending['state'])) {
             try {
-                $this->relyingParties->create($provider)->logout()->verifyReturn($this->psr->createRequest($request), $pending['state']);
+                $this->relyingParties->create($provider, RelyingPartyFactory::routesOf($request->attributes->get('_route')))->logout()->verifyReturn($this->psr->createRequest($request), $pending['state']);
                 $target = TargetPath::sanitize($pending['target'] ?? null) ?? $target;
             } catch (OAuthException) {
                 $this->logger->notice('Return from the logout at provider "{provider}" with an unknown state.', ['provider' => $provider->identifier]);
@@ -100,9 +102,9 @@ final readonly class OpenIdController
     /**
      * Request objects passed by reference (RFC 9101, section 5.2), fetched by the provider.
      */
-    public function requestObject(string $provider, string $id): Response
+    public function requestObject(Request $request, string $provider, string $id): Response
     {
-        $requestObject = $this->relyingParties->requestObjects($this->provider($provider))->find($id);
+        $requestObject = $this->relyingParties->requestObjects($this->provider($provider), RelyingPartyFactory::routesOf($request->attributes->get('_route')))->find($id);
         if ($requestObject === null) {
             throw new NotFoundHttpException('Unknown request object.');
         }
@@ -110,10 +112,10 @@ final readonly class OpenIdController
         return new Response($requestObject, 200, ['Content-Type' => 'application/oauth-authz-req+jwt', 'Cache-Control' => 'no-store']);
     }
 
-    private function start(Request $request, Provider $provider, AuthenticationRequest $authenticationRequest, ?string $target): Response
+    private function start(Request $request, Provider $provider, string $routes, AuthenticationRequest $authenticationRequest, ?string $target): Response
     {
         try {
-            $redirect = $this->relyingParties->create($provider)->authorize($authenticationRequest);
+            $redirect = $this->relyingParties->create($provider, $routes)->authorize($authenticationRequest);
         } catch (OAuthException $exception) {
             $this->logger->error('Starting the login with provider "{provider}" failed: {message}', ['provider' => $provider->identifier, 'message' => $exception->getMessage(), 'exception' => $exception]);
 
