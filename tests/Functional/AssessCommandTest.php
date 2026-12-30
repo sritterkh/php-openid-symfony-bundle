@@ -36,6 +36,7 @@ final class AssessCommandTest extends KernelTestCase
         self::assertSame(0, $tester->execute([]));
         $output = $tester->getDisplay();
         self::assertStringContainsString('http://localhost/openid/op/callback', $output);
+        self::assertStringContainsString('http://localhost/second/op/callback', $output, 'every set of routes is listed');
         self::assertStringContainsString('client_secret_basic', $output);
         self::assertMatchesRegularExpression('/Grade [A-F] \(\d+ of 100 points\)/', $output);
 

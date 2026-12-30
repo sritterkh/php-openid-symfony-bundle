@@ -7,6 +7,7 @@ namespace Sritterkh\OpenIdBundle\Provider;
 use Sritterkh\IntegrationKit\Access\AccessCondition;
 use Sritterkh\IntegrationKit\Access\AccessRules;
 use Sritterkh\IntegrationKit\Claims\ClaimSet;
+use Sritterkh\IntegrationKit\Configuration\CredentialReferences;
 use Sritterkh\OAuth\Exception\ConfigurationException;
 use Sritterkh\OAuth\Exception\ProfileViolationException;
 use Sritterkh\OAuth\Extension\ExtensionRegistry;
@@ -54,7 +55,7 @@ final readonly class Provider
         return new self(
             $identifier,
             $string('title', $identifier),
-            self::references(array_filter($protocol, static fn(mixed $value, int|string $key): bool => \is_string($key), \ARRAY_FILTER_USE_BOTH)),
+            CredentialReferences::normalize(array_filter($protocol, static fn(mixed $value, int|string $key): bool => \is_string($key), \ARRAY_FILTER_USE_BOTH)),
             AccessRules::fromArray($config['access'] ?? null, 'providers.' . $identifier . '.access'),
             $string('user_identifier_claim', 'sub'),
             ($config['logout_at_provider'] ?? true) !== false,
@@ -116,34 +117,6 @@ final readonly class Provider
     }
 
     /**
-     * Secrets and keys resolved by the container (e.g. "%env(OIDC_CLIENT_SECRET)%") are plain values; the libraries
-     * expect references.
-     *
-     * @param array<string, mixed> $protocol
-     *
-     * @return array<string, mixed>
-     */
-    private static function references(array $protocol): array
-    {
-        $client = \is_array($protocol['client'] ?? null) ? $protocol['client'] : [];
-        $authentication = \is_array($client['authentication'] ?? null) ? $client['authentication'] : [];
-        foreach (['secret', 'key_passphrase'] as $field) {
-            if (\is_string($authentication[$field] ?? null) && $authentication[$field] !== '' && !self::isReference($authentication[$field])) {
-                $authentication[$field] = 'plain:' . $authentication[$field];
-            }
-        }
-        if (\is_string($authentication['key'] ?? null) && (str_starts_with(ltrim($authentication['key']), '-----BEGIN') || str_starts_with(ltrim($authentication['key']), '{'))) {
-            $authentication['key'] = 'inline:' . trim($authentication['key']);
-        }
-        if ($authentication !== []) {
-            $client['authentication'] = $authentication;
-            $protocol['client'] = $client;
-        }
-
-        return $protocol;
-    }
-
-    /**
      * Options of the Symfony HTTP client presenting the client certificate.
      *
      * @param array<array-key, mixed> $options {"certificate": path, "key": path, "passphrase": secret}
@@ -165,11 +138,6 @@ final readonly class Provider
         }
 
         return $tls;
-    }
-
-    private static function isReference(string $value): bool
-    {
-        return preg_match('/^(plain:|inline:|[a-z][a-z0-9+.-]*:\/\/)/i', $value) === 1;
     }
 
     /**

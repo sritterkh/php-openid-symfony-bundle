@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sritterkh\OpenIdBundle\Command;
 
 use Sritterkh\OAuth\Exception\OAuthException;
+use Sritterkh\OpenIdBundle\Controller\OpenIdController;
 use Sritterkh\OpenIdBundle\Provider\ProviderRegistry;
 use Sritterkh\OpenIdBundle\Provider\RelyingPartyFactory;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -14,10 +15,14 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * Connects to the providers and assesses their configuration: the URLs to register, the security grade and the
  * findings. Fails if a provider cannot be used or its grade is below --min-grade (for pipelines).
+ *
+ * The URLs are listed for every set of routes of the application (one per firewall, see the option "routes" of the
+ * authenticator); the assessment uses the first set.
  */
 #[AsCommand(name: 'sritterkh:openid:assess', description: 'Tests the connection to the login providers and assesses the security of their configuration.')]
 final class AssessCommand extends Command
@@ -27,6 +32,7 @@ final class AssessCommand extends Command
     public function __construct(
         private readonly ProviderRegistry $providers,
         private readonly RelyingPartyFactory $relyingParties,
+        private readonly ?RouterInterface $router = null,
     ) {
         parent::__construct();
     }
@@ -56,8 +62,15 @@ final class AssessCommand extends Command
                     $status = self::FAILURE;
                     continue;
                 }
-                $io->definitionList(...array_map(static fn(string $key, string $url): array => [$key => $url], array_keys($this->relyingParties->registration($provider)), $this->relyingParties->registration($provider)));
-                $report = $this->relyingParties->create($provider)->assessSecurity();
+                $routeSets = $this->routeSets();
+                foreach ($routeSets as $routes) {
+                    if (\count($routeSets) > 1) {
+                        $io->text(\sprintf('Routes <info>%s</info>', $routes));
+                    }
+                    $urls = $this->relyingParties->registration($provider, $routes);
+                    $io->definitionList(...array_map(static fn(string $key, string $url): array => [$key => $url], array_keys($urls), $urls));
+                }
+                $report = $this->relyingParties->create($provider, $routeSets[0])->assessSecurity();
             } catch (OAuthException $exception) {
                 $io->error('The provider cannot be used: ' . $exception->getMessage());
                 $status = self::FAILURE;
@@ -79,5 +92,24 @@ final class AssessCommand extends Command
         }
 
         return $status;
+    }
+
+    /**
+     * The prefixes of the sets of routes handled by the controller of the bundle, found by their callback route.
+     *
+     * @return non-empty-list<string>
+     */
+    private function routeSets(): array
+    {
+        $sets = [];
+        foreach ($this->router?->getRouteCollection()->all() ?? [] as $name => $route) {
+            $controller = $route->getDefault('_controller');
+            if (str_ends_with($name, RelyingPartyFactory::CALLBACK)
+                && ($controller === [OpenIdController::class, 'callback'] || $controller === OpenIdController::class . '::callback')) {
+                $sets[] = substr($name, 0, -\strlen(RelyingPartyFactory::CALLBACK));
+            }
+        }
+
+        return $sets === [] ? [RelyingPartyFactory::DEFAULT_ROUTES] : $sets;
     }
 }

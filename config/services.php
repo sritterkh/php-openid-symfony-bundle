@@ -94,6 +94,6 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(OpenIdUserProvider::class, 'sritterkh_openid.user_provider');
 
     $services->set(AssessCommand::class)
-        ->args([service(ProviderRegistry::class), service(RelyingPartyFactory::class)])
+        ->args([service(ProviderRegistry::class), service(RelyingPartyFactory::class), service('router')->nullOnInvalid()])
         ->tag('console.command');
 };

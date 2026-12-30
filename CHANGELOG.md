@@ -4,6 +4,15 @@ All notable changes to `sritterkh/symfony-bundle` are documented in this file. T
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `sritterkh:openid:assess` lists the URLs of every set of routes of the application and no longer fails when the
+  default routes of the bundle are not imported (e.g. in Contao).
+- Keys and passphrases given as values (e.g. from `%env()%`) also work in `extensions.jar`, `extensions.dpop` and
+  `openid_connect.id_token_decryption`, not only in `client.authentication`.
+
 ## [1.2.0] - 2026-12-29
 
 First release.
