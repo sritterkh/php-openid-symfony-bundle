@@ -90,6 +90,31 @@ bin/console sritterkh:openid:assess --min-grade B  # in pipelines
 
 The complete reference is in [docs/index.rst](docs/index.rst).
 
+## Protocol options
+
+The providers take the array schema of `sritterkh/openid-connect`. The bundle sets the redirect and post-logout
+URIs itself; secrets and keys from `%env()%` can be given as values in all of the options below.
+
+| Feature | Configuration below `sritterkh_openid.providers.<id>` |
+|---|---|
+| Client authentication | `client.authentication.method`: `auto` (the default when a `secret` or `key` is given), `client_secret_basic`, `client_secret_post`, `client_secret_jwt`, `private_key_jwt` (with `key`, `key_passphrase`, `algorithm`), `tls_client_auth`, `self_signed_tls_client_auth`, `none` |
+| Mutual TLS (client certificate, certificate-bound tokens) | `extensions.mtls`: `certificate` and `key` (paths), `passphrase` |
+| Pushed authorization requests | used when the provider offers them; `settings.require_pushed_authorization_requests: true` makes them mandatory |
+| Signed request objects | `extensions.jar`: `key`, `key_passphrase`, `algorithm`; `by_reference: true` passes them by reference |
+| DPoP | `extensions.dpop`: `required` (default `true`), `key`, `algorithm` |
+| Issuer identification (RFC 9207) | automatic; `settings.require_issuer_parameter: true` also requires it from providers that don't advertise it |
+| Security profiles | `profiles`: `oauth21`, `fapi2-security`, `legacy`; the baseline (RFC 9700) is always active |
+| Encrypted ID tokens and UserInfo | `openid_connect.id_token_decryption`: `key`, `key_passphrase`, `algorithms`, `content_algorithms` |
+| UserInfo | `openid_connect.fetch_userinfo` (default `true`) |
+| Authentication age | `openid_connect.default_max_age`, `openid_connect.require_auth_time` |
+| Request objects by reference | served on the route `sritterkh_openid_request_object`, register it as `request_uris` |
+| Sign-up at the provider | login link with `register=1`: `path('sritterkh_openid_login', {provider: 'keycloak', register: 1})` |
+| Login initiated by the provider | route `sritterkh_openid_initiate`, register it as `initiate_login_uri` |
+| Response mode `form_post` | the callback route accepts cross-site POSTs; the transaction is kept in an encrypted cookie |
+
+`bin/console sritterkh:openid:assess` lists every URL to register. All features with their specifications and
+conformance tests: [features](https://sritterkh.github.io/php-openid/features/).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

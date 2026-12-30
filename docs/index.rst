@@ -140,7 +140,7 @@ callback reaches the right one. Define routes named ``{prefix}_login``, ``{prefi
     admin_openid_callback:
         path: /admin/openid/{provider}/callback
         controller: Sritterkh\OpenIdBundle\Controller\OpenIdController::callback
-    # … _initiate, _logged_out, _request_object
+    # … _initiate, _logged_out, _request_object, _backchannel_logout, _frontchannel_logout
 
     # config/packages/security.yaml: firewalls.admin.openid.routes: admin_openid
 
