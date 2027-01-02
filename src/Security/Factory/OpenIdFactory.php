@@ -77,7 +77,7 @@ final class OpenIdFactory implements AuthenticatorFactoryInterface, FirewallList
     public function createAuthenticator(ContainerBuilder $container, string $firewallName, array $config, string $userProviderId): string
     {
         $string = static fn(string $key): ?string => \is_string($config[$key] ?? null) && $config[$key] !== '' ? $config[$key] : null;
-        $providers = \is_array($config['providers'] ?? null) ? array_values(array_filter($config['providers'], is_string(...))) : [];
+        $providers = \is_array($config['providers'] ?? null) ? array_values(array_filter($config['providers'], \is_string(...))) : [];
 
         $id = self::AUTHENTICATOR . '.' . $firewallName;
         $container->setDefinition($id, new ChildDefinition(self::AUTHENTICATOR))

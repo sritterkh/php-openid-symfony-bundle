@@ -48,7 +48,7 @@ final class AssessCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
         $requested = $input->getArgument('provider');
-        $identifiers = \is_array($requested) && $requested !== [] ? array_values(array_filter($requested, is_string(...))) : $this->providers->identifiers();
+        $identifiers = \is_array($requested) && $requested !== [] ? array_values(array_filter($requested, \is_string(...))) : $this->providers->identifiers();
         $minimum = $input->getOption('min-grade');
         $limit = \is_string($minimum) ? array_search(strtoupper($minimum), self::GRADES, true) : false;
         $status = self::SUCCESS;
@@ -68,7 +68,7 @@ final class AssessCommand extends Command
                         $io->text(\sprintf('Routes <info>%s</info>', $routes));
                     }
                     $urls = $this->relyingParties->registration($provider, $routes);
-                    $io->definitionList(...array_map(static fn(string $key, string $url): array => [$key => $url], array_keys($urls), $urls));
+                    $io->definitionList(...\array_map(static fn(string $key, string $url): array => [$key => $url], array_keys($urls), $urls));
                 }
                 $report = $this->relyingParties->create($provider, $routeSets[0])->assessSecurity();
             } catch (OAuthException $exception) {

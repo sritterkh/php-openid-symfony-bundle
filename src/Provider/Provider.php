@@ -59,7 +59,7 @@ final readonly class Provider
             AccessRules::fromArray($config['access'] ?? null, 'providers.' . $identifier . '.access'),
             $string('user_identifier_claim', 'sub'),
             ($config['logout_at_provider'] ?? true) !== false,
-            array_values(array_filter(\is_array($roles['default'] ?? null) ? $roles['default'] : ['ROLE_USER'], is_string(...))),
+            array_values(array_filter(\is_array($roles['default'] ?? null) ? $roles['default'] : ['ROLE_USER'], \is_string(...))),
             self::roleMapping(\is_array($roles['mapping'] ?? null) ? $roles['mapping'] : []),
         );
     }
@@ -78,7 +78,7 @@ final readonly class Provider
         $config = ClaimSet::enableAccessTokenClaims($this->protocol, [
             ...$this->access->references(),
             $this->userIdentifierClaim,
-            ...array_map(static fn(array $rule): string => $rule['claim'], $this->roleMapping),
+            ...\array_map(static fn(array $rule): string => $rule['claim'], $this->roleMapping),
             ...$claimReferences,
         ]);
         $config['redirect_uris'] = [$redirectUri];
